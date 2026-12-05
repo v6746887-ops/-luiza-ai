@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#120d20"><title>Luiza AI</title>
+<style>
+:root{color-scheme:dark;--bg:#100c19;--panel:#191326;--panel2:#211832;--line:#342747;--pink:#d69bff;--text:#f7efff;--muted:#b9a9c9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 70% 0%,#34204b 0,transparent 34%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;height:100dvh}
+.app{height:100dvh;max-width:1050px;margin:auto;display:flex;flex-direction:column;padding:14px}
+header{display:flex;align-items:center;gap:12px;padding:8px 4px 14px;border-bottom:1px solid var(--line)}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#e9c5ff,#8553ad);font-size:25px;box-shadow:0 0 28px #b879e655}
+h1{font-size:19px;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:12px}.status{margin-left:auto;color:#b9f2ce;font-size:12px}
+main{flex:1;overflow:auto;padding:20px 4px;display:flex;flex-direction:column;gap:14px}
+.welcome{text-align:center;margin:auto;max-width:440px}.welcome .big{font-size:54px}.welcome h2{margin:6px 0;font-size:25px}.welcome p{color:var(--muted);line-height:1.5}
+.msg{max-width:min(82%,650px);padding:12px 15px;border:1px solid var(--line);border-radius:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.ai{align-self:flex-start;background:var(--panel)}.msg.user{align-self:flex-end;background:#49315f;border-color:#654582}
+.msg img{max-width:100%;border-radius:12px;display:block;margin-top:8px}
+.composer{background:#191326;border:1px solid var(--line);border-radius:20px;padding:10px;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;min-height:44px;max-height:130px;background:transparent;border:0;color:var(--text);outline:none;font:inherit;padding:10px}
+button{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:13px;padding:11px 13px;font:inherit;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#9c65c8,#70419a);border:0;font-weight:650}
+button:disabled{opacity:.45;cursor:default}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:9px 2px}.tools button{font-size:12px;padding:8px 11px;color:#dfc9f3}
+.note{text-align:center;color:#8f809f;font-size:11px;margin:7px 0 0}
+#imagePrompt{display:none;margin:8px 0;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+#imagePrompt input{width:100%;background:#100c19;border:1px solid var(--line);border-radius:10px;padding:12px;color:white;margin-bottom:8px}
+@media(max-width:560px){.app{padding:9px}.msg{max-width:90%}.status{font-size:10px}.composer{gap:5px}button{padding:10px}.tools{gap:5px}}
+</style></head>
+<body><div class="app">
+<header><div class="avatar">💜</div><div><h1>Luiza AI</h1><p>Sua companhia virtual • anime edition</p></div><div class="status">● pronta para conversar</div></header>
+<main id="chat"><div class="welcome" id="welcome"><div class="big">🌙</div><h2>Oii, meu bem! 💜</h2><p>Eu sou a Luiza. Pode conversar comigo, mandar uma imagem ou me pedir para criar uma ilustração. O que vamos fazer hoje?</p></div></main>
+<div id="imagePrompt"><input id="prompt" placeholder="Descreva a imagem que você quer criar..."><button class="primary" id="makeImage">Criar imagem ✨</button></div>
+<div class="composer"><button id="mic" title="Falar">🎙️</button><textarea id="text" rows="1" placeholder="Converse com a Luiza..."></textarea><button id="send" class="primary">Enviar</button></div>
+<div class="tools"><button id="upload">🖼️ Enviar imagem</button><button id="images">✨ Criar imagem</button><button id="voice">🔊 Ouvir respostas: ativado</button><button id="clear">Limpar conversa</button><input type="file" id="file" accept="image/*" hidden></div>
+<p class="note">A Luiza é uma IA. Voz e microfone dependem do suporte do navegador. O uso da IA exige configurar uma chave de API no servidor.</p>
+</div>
+<script>
+const chat=document.querySelector('#chat'), text=document.querySelector('#text'), send=document.querySelector('#send');
+let history=[], voiceOn=true, recognition=null;
+function add(role,content,img){document.querySelector('#welcome')?.remove();const el=document.createElement('div');el.className='msg '+(role==='assistant'?'ai':'user');el.textContent=content||'';if(img){const im=document.createElement('img');im.src=img;el.append(im)}chat.append(el);chat.scrollTop=chat.scrollHeight;return el}
+function speak(t){if(!voiceOn||!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.rate=.94;u.pitch=1.18;const vs=speechSynthesis.getVoices();const v=vs.find(x=>/pt-BR/i.test(x.lang)&&/female|brasil|luciana|francisca/i.test(x.name))||vs.find(x=>/pt-BR/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+async function ask(){const q=text.value.trim();if(!q)return;text.value='';add('user',q);history.push({role:'user',content:q});send.disabled=true;const wait=add('assistant','Deixa eu pensar, meu bem... 💭');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:history})});const d=await r.json();if(!r.ok)throw Error(d.error);wait.textContent=d.text;history.push({role:'assistant',content:d.text});speak(d.text)}catch(e){wait.textContent='Ainda preciso ser conectada ao serviço de IA. '+(e.message||'');}finally{send.disabled=false;text.focus()}}
+send.onclick=ask;text.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask()}});
+document.querySelector('#images').onclick=()=>{const p=document.querySelector('#imagePrompt');p.style.display=p.style.display==='block'?'none':'block'};
+document.querySelector('#makeImage').onclick=async()=>{const p=document.querySelector('#prompt').value.trim();if(!p)return;add('user','Crie uma imagem: '+p);const wait=add('assistant','Preparando sua imagem... ✨');try{const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p})});const d=await r.json();if(!r.ok)throw Error(d.error);wait.textContent='Olha o que eu preparei! 💜';const im=document.createElement('img');im.src=d.image;wait.append(im)}catch(e){wait.textContent=e.message} };
+document.querySelector('#upload').onclick=()=>document.querySelector('#file').click();
+document.querySelector('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);add('user','Imagem enviada',url);add('assistant','Recebi sua imagem! Para eu analisar o conteúdo dela, precisamos habilitar também a entrada de imagens no serviço de IA. 💜')};
+document.querySelector('#voice').onclick=e=>{voiceOn=!voiceOn;e.target.textContent='🔊 Ouvir respostas: '+(voiceOn?'ativado':'desativado')};
+document.querySelector('#mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alert('Seu navegador não oferece reconhecimento de voz. Você ainda pode ouvir minhas respostas.');return}if(recognition){recognition.stop();recognition=null;return}recognition=new SR();recognition.lang='pt-BR';recognition.onresult=e=>{text.value=e.results[0][0].transcript;ask()};recognition.onend=()=>recognition=null;recognition.start()};
+document.querySelector('#clear').onclick=()=>{history=[];chat.innerHTML='<div class="welcome" id="welcome"><div class="big">🌙</div><h2>Oii, meu bem! 💜</h2><p>Eu sou a Luiza. Pode conversar comigo, mandar uma imagem ou me pedir para criar uma ilustração. O que vamos fazer hoje?</p></div>'};
+</script></body></html>
